@@ -530,6 +530,8 @@ local function remove_thumbnail_files()
     end
     os.remove(options.thumbnail)
     os.remove(options.thumbnail..".bgra")
+    os.remove(options.thumbnail..".tmp")
+    os.remove(options.thumbnail..".new")
 end
 
 local function remove_storyboard_files()
@@ -595,7 +597,7 @@ local function spawn(time)
         "--vf="..vf_string(filters_all, true),
         "--sws-scaler=fast-bilinear",
         "--video-rotate="..last_rotate,
-        "--ovc=rawvideo", "--of=image2", "--ofopts=update=1", "--o="..thumbnail_path
+        "--ovc=rawvideo", "--of=image2", "--ofopts=update=1,atomic_writing=1", "--o="..thumbnail_path
     }
 
     if not pre_0_30_0 then
@@ -813,7 +815,8 @@ local function check_new_thumb()
     -- location before validity check to make sure everything stays consistant
     -- and valid thumbnails don't get overwritten by invalid ones
     if not thumbnail_path then return end
-    local tmp = thumbnail_path..".tmp"
+    -- (".tmp" is taken by atomic_writing)
+    local tmp = thumbnail_path..".new"
     move_file(thumbnail_path, tmp)
     local finfo = mp.utils.file_info(tmp)
     if not finfo then return false end
