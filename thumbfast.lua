@@ -264,6 +264,10 @@ local unique = mp.utils.getpid()
 options.socket = options.socket .. unique
 options.thumbnail = options.thumbnail .. unique
 
+local socket_base = options.socket
+local spawn_count = 0
+local spawn_handle
+
 if options.direct_io then
     if os_name == "windows" then
         winapi.socket_wc = winapi.MultiByteToWideChar("\\\\.\\pipe\\" .. options.socket)
@@ -461,6 +465,19 @@ local function spawn(time)
 
     remove_thumbnail_files()
 
+    -- "quit" is lost if the previous thumbnailer has not opened its pipe yet
+    if spawn_handle then mp.abort_async_command(spawn_handle) end
+
+    spawn_count = spawn_count + 1
+    local spawn_id = spawn_count
+    if os_name == "windows" then
+        -- a quitting thumbnailer can still own its pipe, and mpv silently runs without IPC if the name is taken
+        options.socket = socket_base .. "-" .. spawn_count
+        if options.direct_io then
+            winapi.socket_wc = winapi.MultiByteToWideChar("\\\\.\\pipe\\" .. options.socket)
+        end
+    end
+
     local vid = properties["vid"]
     has_vid = vid or 0
 
@@ -515,8 +532,9 @@ local function spawn(time)
     spawned = true
     spawn_waiting = true
 
-    subprocess(args, true,
+    local handle = subprocess(args, true,
         function(success, result)
+            if spawn_id ~= spawn_count then return end
             if spawn_waiting and (success == false or (result.status ~= 0 and result.status ~= -2)) then
                 spawned = false
                 spawn_waiting = false
@@ -558,6 +576,7 @@ local function spawn(time)
             end
         end
     )
+    if not pre_0_30_0 then spawn_handle = handle end
 end
 
 local function run(command)
