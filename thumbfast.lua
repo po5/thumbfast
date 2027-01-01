@@ -453,11 +453,8 @@ local function spawn(time)
         activity_timer:resume()
     end
 
-    local open_filename = properties["stream-open-filename"]
-    local ytdl = open_filename and properties["demuxer-via-network"] and path ~= open_filename
-    if ytdl then
-        path = open_filename
-    end
+    -- on_load hooks (such as ytdl_hook) can open something other than path
+    path = properties["stream-open-filename"] or path
 
     remove_thumbnail_files()
 
