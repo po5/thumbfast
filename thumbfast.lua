@@ -63,12 +63,15 @@ local pre_0_30_0 = mp.command_native_async == nil
 local pre_0_33_0 = true
 local support_media_control = mp.get_property_native("media-controls") ~= nil
 
+local os_name
+
 function subprocess(args, async, callback)
     callback = callback or function() end
 
     if not pre_0_30_0 then
         -- FIXME: figure out which exact env var needs to be stripped. (PR: #144, Issue: #106 and #139)
-        local env = os_name == "darwin" and "PATH="..os.getenv("PATH") or nil
+        local path = os.getenv("PATH")
+        local env = os_name == "darwin" and path and {"PATH="..path} or nil
         if async then
             return mp.command_native_async({name = "subprocess", playback_only = true, args = args, env = env}, callback)
         else
@@ -239,7 +242,7 @@ local function get_os()
     return str_os_name
 end
 
-local os_name = mp.get_property("platform") or get_os()
+os_name = mp.get_property("platform") or get_os()
 
 local path_separator = os_name == "windows" and "\\" or "/"
 
