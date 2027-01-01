@@ -348,7 +348,8 @@ local function vf_string(filters, full)
     end
 
     if (full and options.tone_mapping ~= "no") or options.tone_mapping == "auto" then
-        if properties["video-params"] and properties["video-params"]["primaries"] == "bt.2020" then
+        local params = properties["video-params"]
+        if params and params["primaries"] == "bt.2020" and (params["gamma"] == "pq" or params["gamma"] == "hlg") then
             local tone_mapping = options.tone_mapping
             if tone_mapping == "auto" then
                 tone_mapping = last_tone_mapping or properties["tone-mapping"]
@@ -360,7 +361,22 @@ local function vf_string(filters, full)
                 tone_mapping = "hable"
             end
             last_tone_mapping = tone_mapping
-            vf = vf .. "zscale=transfer=linear,format=gbrpf32le,tonemap="..tone_mapping..",zscale=transfer=bt709,"
+            if params["max-luma"] and mp.get_property("zimg-scaler") then
+                -- mpv 0.37+: use mpv's own zimg, ffmpeg is often built without zscale
+                if params["colormatrix"] == "dolbyvision" then
+                    vf = vf .. "format=dolbyvision=no,lavfi=[sidedata=mode=delete:type=DOVI_METADATA],"
+                end
+                if full then -- tone map at thumbnail size, much faster for 4K
+                    vf = vf .. "scale=w="..effective_w..":h="..effective_h..par..","
+                end
+                -- sig-peak=1 makes linear 1.0 mean 100 nits, peak has to use the same scale
+                -- desat is for yuv luma, in rgb it washes out and brightens highlights
+                vf = vf .. "format=fmt=gbrpf32le:colormatrix=rgb:primaries=bt.709:gamma=linear:sig-peak=1:convert=yes:force-scaler=zimg,"
+                vf = vf .. "tonemap="..tone_mapping..":desat=0"..(full and ":peak="..(params["max-luma"] / 100) or "")..","
+                vf = vf .. "format=fmt=bgra:primaries=bt.709:gamma=srgb:convert=yes:force-scaler=zimg,"
+            else
+                vf = vf .. "zscale=transfer=linear,format=gbrpf32le,tonemap="..tone_mapping..",zscale=transfer=bt709,"
+            end
         end
     end
 
