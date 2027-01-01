@@ -361,7 +361,7 @@ local function vf_string(filters, full)
                 tone_mapping = "hable"
             end
             last_tone_mapping = tone_mapping
-            if params["max-luma"] and mp.get_property("zimg-scaler") then
+            if params["max-luma"] and properties["zimg-scaler"] then
                 -- mpv 0.37+: use mpv's own zimg, ffmpeg is often built without zscale
                 if params["colormatrix"] == "dolbyvision" then
                     vf = vf .. "format=dolbyvision=no,lavfi=[sidedata=mode=delete:type=DOVI_METADATA],"
@@ -958,6 +958,7 @@ mp.observe_property("demuxer-via-network", "native", update_property)
 mp.observe_property("stream-open-filename", "native", update_property)
 mp.observe_property("macos-app-activation-policy", "native", update_property)
 mp.observe_property("current-vo", "native", update_property)
+mp.observe_property("zimg-scaler", "native", update_property)
 mp.observe_property("video-rotate", "native", update_property)
 mp.observe_property("video-crop", "native", update_property)
 mp.observe_property("path", "native", update_property)
